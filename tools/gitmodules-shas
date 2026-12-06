@@ -1,5 +1,5 @@
 # This file records the specific commit SHAs for each submodule
 # It is automatically generated and should be updated when submodules are updated
 # Format: <submodule_path> <commit_sha>
-src/libK 61c83dbd127deab1ec864ce17d1fb96fed73d343
+src/libK f12850e584ed28d9315fef8bde2ae3e4462c0ddf
 src/slapack 72a7f3753e02b0471e93296f2b22877c6fee7328
