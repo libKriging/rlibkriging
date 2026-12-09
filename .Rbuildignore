@@ -6,6 +6,8 @@
 ^\.git$
 ^\.git-hooks$
 ^src/libK/\.git$
+# any hidden file or directory at the root of libKriging (.tsan-suppressions*, ...): R CMD check NOTE
+^src/libK/\.[^/]+$
 ^src/libK/cmake/\.gitkeep$
 ^src/libK/lbfgsb_cpp/\.git$
 ^src/slapack/\.git$
