@@ -1,3 +1,7 @@
+# Exact comparison with DiceKriging / RobustGaSP: no search jitter (libKriging 2.0 adds 1e-9 / 1e-10
+# on the correlation diagonal of noise-free gauss / matern5_2 objectives, #415).
+rlibkriging::linalg_set_chol_jitter(0)
+
 kernel_type = function(kernel) {
   if (kernel=="matern3_2") return("matern_3_2")
   if (kernel=="matern5_2") return("matern_5_2")
