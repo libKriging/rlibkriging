@@ -392,7 +392,9 @@ for f in `ls -d tests/test-*.R 2>/dev/null`; do
   # properly cleanup created files if any
   for ext in Rdata json; do
     if grep -q ".$ext" $f; then
-      varnames=$(grep -oE "\"[^\"]+.$ext\"" $f | tr -d '"')
+      # a file may mention .json without a quoted file name (tempfile(fileext = ".json")):
+      # no match is not an error (set -eo pipefail)
+      varnames=$(grep -oE "\"[^\"]+.$ext\"" $f | tr -d '"' || true)
       for varname in $varnames; do
         echo -e "\nif (file.exists(\"$varname\")) {\n  file.remove(\"$varname\")\n}\n" >> $f
       done
