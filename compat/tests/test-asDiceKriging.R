@@ -70,10 +70,12 @@ test_that("m1.logLikFun == as_m1.logLikFun",
           expect_true(DiceKriging::logLikFun(km1@covariance@range.val, km1) ==
                       DiceKriging::logLikFun(km1@covariance@range.val, KM1)))
 
-test_that("m1.argmax(logLig) == as_m1.argmax(logLig)", 
-          expect_equal(km1@covariance@range.val,
-                       KM1@covariance@range.val,
-                       tol = 0.01))
+# libKriging 2.0 (default multistart, range bounds) may reach a better optimum than
+# DiceKriging's (here theta = (1.25, 5.62), logLik -70.3, vs (0.71, 2) at DiceKriging's upper
+# bound, -76.3): compare the likelihoods, not the argmax.
+test_that("m1.max(logLig) <= as_m1.max(logLig)",
+          expect_gte(DiceKriging::logLikFun(KM1@covariance@range.val, km1),
+                     DiceKriging::logLikFun(km1@covariance@range.val, km1) - 1e-6))
 
 ll <- function(Theta){
     apply(Theta, 1,
@@ -103,10 +105,18 @@ Pred <- DiceKriging::predict(KM1,
                 newdata = matrix(.5, ncol = 2), type = "UK",
                 checkNames = FALSE, light.return = TRUE)
 
+# km1 and KM1 have different optima (see above): compare the predictions at the same
+# hyperparameters, DiceKriging's km at KM1's theta, sigma2 and beta.
+km1_KM1 <- DiceKriging::km(design = design.fact, response = y, covtype = "gauss",
+                           coef.cov = KM1@covariance@range.val, coef.var = KM1@covariance@sd2,
+                           coef.trend = KM1@trend.coef, control = list(trace = FALSE))
+pred <- DiceKriging::predict(km1_KM1,
+                newdata = matrix(.5, ncol = 2), type = "UK",
+                checkNames = FALSE, light.return = TRUE)
 test_that("p$mean, Pred$mean",
-          expect_equal(pred$mean[1], Pred$mean[1], tol = 0.1))
+          expect_equal(pred$mean[1], Pred$mean[1], tol = 1e-3))
 test_that("pred$sd, Pred$sd",
-          expect_equal(pred$sd[1], Pred$sd[1], tol = 0.1))
+          expect_equal(pred$sd[1], Pred$sd[1], tol = 1e-3))
 
 ################################################################################
 
@@ -166,6 +176,9 @@ km2 <<- DiceKriging::km(formula = formula,design = design,
 km2@method <- "LL"
 km2@case <- "LLconcentration_beta"
 
+# KM2 is compared exactly with km2 (logLikFun): fitted without the search jitter of
+# libKriging 2.0 (1e-9 on the gauss correlation diagonal, #415), restored after.
+rlibkriging::linalg_set_chol_jitter(0)
 ## XXXY Here a warning is thrown
 suppressWarnings(KM2 <<- rlibkriging::KM(formula = formula,design = design,
                                          response = response, covtype = covtype,
@@ -193,6 +206,7 @@ x <- runif(ncol(X))
 test_that("DiceKriging::logLik == rlibkriging::logLikelihood",
           expect_equal(DiceKriging::logLikFun(c(x,0.5), km2)[1], # logLikFun arg is c(theta,sigma2)
                        rlibkriging::logLikelihoodFun(KM2@Kriging,x)$logLikelihood[1]))
+rlibkriging::linalg_set_chol_jitter(-1)
 # not impl. in DiceKriging: LLconcentration_beta for LOO
 #test_that("DiceKriging::leaveOneOut == rlibkriging::leaveOneOut",
 #          expect_equal(DiceKriging::leaveOneOutFun(x, km2)[1],
@@ -268,10 +282,14 @@ test_args <-  function(formula, design, response ,covtype, estim.method ) {
              response = response, covtype = covtype,
              estim.method = estim.method,
              parinit = parinit, control = list(trace = FALSE))
+    # compared exactly with k (logLikFun / leaveOneOutFun at a given theta): fitted without the
+    # search jitter of libKriging 2.0 (#415)
+    rlibkriging::linalg_set_chol_jitter(0)
     as_k <<- rlibkriging::KM(formula = formula, design = design,
                 response = response, covtype = covtype,
                 estim.method = estim.method,
                 parinit = parinit)
+    rlibkriging::linalg_set_chol_jitter(-1)
     
     ##print(k)
     ##print(as_k)
