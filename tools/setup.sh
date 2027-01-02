@@ -416,6 +416,15 @@ mkdir -p inst/bench
 cp "${SCRIPT_DIR}/../compat/bench/"*.R inst/bench/
 
 echo "Syncing documentation with roxygen2..."
+# RLIBKRIGING_REQUIRE_DOC=true (package to be submitted to CRAN): stop if man/ and NAMESPACE
+# cannot be generated, instead of preparing a package without documentation
+doc_not_generated() {
+  if [ "${RLIBKRIGING_REQUIRE_DOC:-false}" = "true" ]; then
+    echo "ERROR: $1: man/ and NAMESPACE are NOT regenerated (RLIBKRIGING_REQUIRE_DOC=true)" >&2
+    exit 1
+  fi
+  echo "WARNING: $1, continuing anyway: man/ and NAMESPACE are NOT regenerated (do not submit this build to CRAN)"
+}
 # sync man content, if roxygen2 available
 if Rscript -e "if (!requireNamespace('roxygen2', quietly=TRUE)) quit(status=1)" 2>/dev/null ; then
   echo "  → Running roxygen2::roxygenize()..."
@@ -423,10 +432,10 @@ if Rscript -e "if (!requireNamespace('roxygen2', quietly=TRUE)) quit(status=1)" 
   if "${R_HOME}"/bin/R -e "roxygen2::roxygenize('.')" ; then
     echo "  ✓ Documentation synced successfully"
   else
-    echo "WARNING: roxygen2 failed, continuing anyway: man/ and NAMESPACE are NOT regenerated (do not submit this build to CRAN)"
+    doc_not_generated "roxygen2 failed"
   fi
 else
-  echo "  ⚠ roxygen2 not available, skipping man sync"
+  doc_not_generated "roxygen2 not available"
 fi
 
 echo "Cleaning up build directory..."
