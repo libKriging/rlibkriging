@@ -1,36 +1,21 @@
 ## Submission
 
-This is a bugfix update of rlibkriging (1.2-3), submitted shortly after 1.2-2
-because 1.2-2 fails to install on macOS with the flang Fortran compiler
-(R-devel). No user-visible changes otherwise.
+This is a major update of rlibkriging (2.0-0), based on libKriging 2.0.0. The
+current CRAN version is 1.2-3.
 
-Two build issues, both only hit when `gfortran` is not available:
-
-* `src/Makevars` linked `-lgomp` unconditionally. On macOS the bundled
-  libKriging is built without OpenMP and `libgomp` is only provided by the
-  gfortran runtime, so the link failed with "library 'gomp' not found". It is
-  no longer linked on macOS.
-* The libKriging build script looked up the Fortran compiler with a bare
-  `R CMD config FC`; under `R CMD check` a bare `R` refuses to run, so the
-  bundled library was silently not built and compilation failed with
-  "'libKriging/utils/lkalloc.hpp' file not found". It now calls
-  `${R_HOME}/bin/R`.
+It changes defaults, fitted results and some arguments. All these changes are
+listed in `NEWS.md`, under "Breaking changes", with a link to a migration guide.
 
 ## Test environments
 
-* local: Ubuntu 24.04, R 4.6.1
-* GitHub Actions (`R CMD check --as-cran`): Ubuntu 24.04, macOS (Apple
-  Silicon) and Windows Server, each with R release, R-devel and R oldrel-1
+* local: Ubuntu 24.04, R 4.6.2 (`R CMD check --as-cran --no-manual`)
+* GitHub Actions (`R CMD check --as-cran --no-manual`): Ubuntu, macOS (Apple
+  Silicon) and Windows Server, each with R release, R-devel and R oldrel-1. The
+  same source package, built with R release, is checked everywhere.
 
 ## R CMD check results
 
-0 errors | 0 warnings | 1 note
-
-* checking CRAN incoming feasibility ... NOTE
-  Days since last update: 1
-
-  This quick resubmission fixes the macOS R-devel installation failure of
-  1.2-2 described above.
+0 errors | 0 warnings | 0 notes (local)
 
 The installed package size is reported as INFO only: rlibkriging bundles the
 'libKriging' C++ library and its C++ dependencies (Armadillo and lbfgsb) as

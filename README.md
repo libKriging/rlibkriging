@@ -34,6 +34,8 @@ Note: this repository mainly contains modified Makefiles, inspired by https://gi
 ## CRAN
 
 When submitting to CRAN, `./tools/setup.sh` should be run before `R CMD build rlibkriging` to fit CRAN policy.
+Do it with R release, not R-devel, and with `RLIBKRIGING_REQUIRE_DOC=true`: the script then stops if roxygen2 cannot generate
+the documentation. `tools/build-submit-on-cran.sh` does all of it, then checks the package.
 
 ## Submodule Version Management
 

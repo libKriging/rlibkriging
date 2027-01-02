@@ -9,8 +9,59 @@ on:
 env:
   DEBUG_CI: true
 
+# As on CRAN: one source tarball, built with R release, is checked on every system and
+# R version. roxygen2 (man/, NAMESPACE) then only runs with R release: with R-devel it can
+# fail (pkgload uses R internals), which left the package without documentation and hid
+# the results of its check.
 jobs:
+  tarball:
+    name: source package (R release)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v2
+        with:
+          submodules: recursive
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          cache: false
+          extra-packages: any::devtools
+
+      - name: Setup cmake
+        uses: jwlawson/actions-setup-cmake@v1.13
+        with:
+          cmake-version: '3.24.x'
+
+      # Assemble the R package from the libKriging submodule (generate R/, docs,
+      # tests; strip non-package files). Without this, `R CMD build .` packages
+      # an incomplete tree (missing R code/docs/tests -> many spurious WARNINGs).
+      - name: pre-compile step
+        env:
+          RLIBKRIGING_REQUIRE_DOC: true
+        run: ./tools/setup.sh
+
+      - name: R CMD build
+        run: |
+          R CMD build .
+          mkdir CRAN
+          mv rlibkriging_*.tar.gz CRAN/.
+          tar tzf CRAN/rlibkriging_*.tar.gz > files.txt
+          echo "$(grep -c '^rlibkriging/man/.*[.]Rd$' files.txt) help pages"
+
+      - name: Upload the source package
+        uses: actions/upload-artifact@v4
+        with:
+          name: CRAN-package
+          path: CRAN/
+          if-no-files-found: error
+
   release:
+    needs: tarball
     strategy:
       fail-fast: false
       matrix:
@@ -20,9 +71,9 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     steps:
+      # for DESCRIPTION (dependencies) and tools/install_packages.R only: the package
+      # checked is the one of the job above
       - uses: actions/checkout@v2
-        with:
-          submodules: recursive
 
       - uses: r-lib/actions/setup-r@v2
         with:
@@ -39,23 +90,15 @@ jobs:
         with:
           cmake-version: '3.24.x'
 
-      # Assemble the R package from the libKriging submodule (generate R/, docs,
-      # tests; strip non-package files). Without this, `R CMD build .` packages
-      # an incomplete tree (missing R code/docs/tests -> many spurious WARNINGs).
-      # Mirrors the pre-compile step in check-standard.yaml.
-      - name: pre-compile step
-        shell: bash
-        run: ./tools/setup.sh
+      - name: Download the source package
+        uses: actions/download-artifact@v4
+        with:
+          name: CRAN-package
+          path: CRAN
 
-      - name: R CMD build
+      - name: Select the source package
         shell: bash
-        env:
-          OS: ${{ matrix.os }}
-        run: |
-          R CMD build .
-          mkdir CRAN-$OS
-          mv rlibkriging_*.tar.gz CRAN-$OS/.
-          echo "PKG_FILE=$(ls CRAN-$OS/rlibkriging_*.tar.gz)" >> $GITHUB_ENV
+        run: echo "PKG_FILE=$(ls CRAN/rlibkriging_*.tar.gz)" >> $GITHUB_ENV
 
       - name: Install dependencies for tests
         shell: bash
@@ -88,9 +131,11 @@ jobs:
             #fi
           fi
 
-      - name: Upload CRAN artifacts
+      - name: Upload the check logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: CRAN-${{ matrix.os }}-${{ matrix.r-version }}
-          path: CRAN-${{ matrix.os }}/
+          name: check-${{ matrix.os }}-${{ matrix.r-version }}
+          path: |
+            rlibkriging.Rcheck/00check.log
+            rlibkriging.Rcheck/00install.out
