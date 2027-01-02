@@ -1,3 +1,74 @@
+# rlibkriging 2.0-0
+
+Based on libKriging 2.0.0. This version changes defaults, fitted results and
+arguments: the same call can give another model than 1.2-3. Each change, with the
+way back where there is one, is described in the
+[migration guide](https://github.com/libKriging/libKriging/blob/master/docs/Migration-2.0.md).
+
+## Breaking changes
+
+Defaults and fitted results:
+
+* `Kriging()` is fitted by default with `optim = "BFGS4"` (the best of 4 starts, run
+  in parallel) instead of `"BFGS"`. Use `optim = "BFGS"` for a single start.
+* `MLPKriging()` now defaults to `"BFGS4"`, and `WarpKriging()` to `"BFGS"`, instead
+  of `"BFGS+Adam"`.
+* The predicted variance of `MLPKriging` (and of `WarpKriging` with `mlp_joint`) is
+  calibrated by cross-validation. Use `parameters = list(calibration_folds = "0")`
+  for the former variance.
+* Fits start from other points, can reach longer ranges, and treat nearly singular
+  covariance matrices differently. In particular, noise-free `"gauss"` and
+  `"matern5_2"` fits use a small jitter during the optimization
+  (`linalg_set_chol_jitter(0)` removes it).
+* `WarpKriging` with `kumaraswamy`, `knots` or `boxcox`: inputs beyond the training
+  range are extended linearly, and no longer moved onto its bound.
+* With `normalize = TRUE`, the accessors (`$theta()`, `$sigma2()`, `$beta()`, ...) and
+  `logLikelihoodFun()`, `leaveOneOutFun()`, `logMargPostFun()` of a `Kriging` are in
+  the original scale of `X` and `y`, and no longer in the normalized one.
+
+Arguments and functions:
+
+* `objective = "LLVecchia(m)"` and `"LLNystrom(k)"` are removed: use
+  `method = "vecchia(m)"` or `"nystrom(k)"`, with any `objective`. `predict()`,
+  `simulate()`, ... of such a model need the same `method`: they stop otherwise.
+* `simulate(..., with_noise = )` takes noise **variances**, as `noise` does, and no
+  longer standard deviations. A numeric scalar is the variance at every point.
+* `simulate(..., with_nugget = )` is removed: use `with_noise`.
+* `logLikelihoodFun()` no longer returns a Hessian: `return_hess` is ignored, with a
+  warning.
+* `update()` and `update_simulate()` of a model fitted with a noise vector need
+  `noise_u`; `Kriging()` refuses negative or `NaN` noise variances.
+* The `LK_*` environment variables are ignored: use the settings functions below.
+* `saveRDS()` files of older versions cannot be restored. The files written by
+  `save()` of a model (JSON) still load.
+
+## New features
+
+* `method = "exact"`, `"vecchia(m)"` or `"nystrom(k)"` in `Kriging()`, `predict()`,
+  `simulate()`, `logLikelihood()`, ... The approximate methods also work with the
+  `"LOO"` and `"LMP"` objectives, and with a nugget or noise for `"LL"`.
+* `Kriging`, `NestedKriging`, `WarpKriging` and `MLPKriging` objects survive
+  `saveRDS()` / `readRDS()`, saved workspaces and the transfer to parallel (PSOCK)
+  workers.
+* Settings functions are exported and documented: `optim_*()` (optimizer),
+  `parallel_*()` (threads) and `linalg_*()` (linear algebra).
+* `linearalgebra_check()` detects a BLAS that computes wrong matrix products.
+* `class_saved()`, `load.WarpKriging()`, `load.MLPKriging()` and
+  `load.NestedKriging()` are exported.
+
+## Fixes
+
+* `simulate(seed = )` no longer changes the starting points of the next fits.
+* Fits of data lying in the span of the trend (e.g. a constant `y`) succeed, with
+  `sigma2` equal to 0, instead of failing.
+* `logLikelihoodFun()` and `logMargPostFun()` of a model with noise accept `theta`
+  alone.
+* `WarpKriging` with a single `mlp_joint()` warping works with several inputs.
+* `MLPKriging`: `copy()` returns the same model, and no longer a new fit.
+* `str()` of an unfitted `Kriging` no longer crashes R.
+* One thread budget is shared by the optimizer, OpenMP and the BLAS, and processes
+  forked by `parallel::mclapply()` use one thread each.
+
 # rlibkriging 1.2-3
 
 ## Fixes
